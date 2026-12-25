@@ -198,6 +198,51 @@ clock leaves midnight, so the ground the player stands on comes back with the
 set the sky is in. A chunk that loads *after* the crossing needs none of it: its
 own load sees the real clock.
 
+### Two continents in one file, and no reason to merge the archives
+
+A Kalimdor bake and an Azeroth bake are two archives, and merging them into one MPQ is a
+dead end rather than a chore: a version-1 archive's size is a 32-bit dword, and an MPQ
+editor runs out of room long before 4 GiB — the editor's "no space on disk" after about
+70% of a Kalimdor ADT set is added to an Azeroth archive is that limit, not a full disk.
+The extractor never needed the merge. It groups tiles by the map folder in the name and
+writes ONE `.dat` however many archives it is handed, so the two continents are passed
+side by side and the file carries two map names; the DLL picks the run whose name matches
+the client's `s_mapName` and binary-searches just that run.
+
+What it did need is for `--set` to be allowed to repeat. A stamp repeated across two
+archives is ONE set of two maps, so six sets of two continents are twelve `--set` and six
+`--open`, and `--open` is one per DISTINCT set in the order the sets first appear. The
+`--open` path used to count the repeats as separate sets and refuse with
+`--set repeats 06:30 06:30: name the set once, its archives merge into one` — which is
+the only reason an archive ever had to be merged first, and the refusal is gone: `--open`
+now checks against the distinct stamps and says how many sets it saw.
+
+Proven on this machine's own bakes, four archives (Azeroth and Kalimdor at 06:30 and at
+09:00) into one file:
+
+```
+python extract_shadowmaps.py patch-Azeroth-0630.mpq patch-Kalimdor-0630.mpq ^
+    patch-Azeroth-0900.mpq patch-Kalimdor-0900.mpq ^
+    --set 06:30 --set 06:30 --set 09:00 --set 09:00 ^
+    --open 05:50 --open 07:45 -o two-continent-test.dat
+```
+
+150,014,856 bytes, version 2, 575,585 entries over 279,507 distinct payloads
+(136.5 MiB), 848 tiles, **4 records over 2 map names**: Kalimdor@05:50 (176,388) and
+Kalimdor@07:45 (174,106), Azeroth@05:50 (114,234) and Azeroth@07:45 (110,857). The arena
+the DLL would ask for is 140.9 MiB of payloads plus 4.4 MiB of key/offset arrays, and the
+file passes every gate the loader runs — the size rule, the record table (one contiguous
+span per name, strictly ascending windows, counts adding up), and the entry table (map
+index following the grouping, keys strictly ascending inside a run, payload offsets
+aligned and inside the area).
+
+The same shape at six sets per continent is about 1.73M entries and, at the dedupe ratio
+these bakes show (0.49 of entries distinct here, 0.55 in the six-set Azeroth-only file
+already in the game folder), roughly 850k distinct payloads — call it 425 MiB of arena,
+inside the 768 MiB cap the loader refuses past. The whole-continent Kalimdor bakes are
+what make that estimate real rather than extrapolated: 723 tiles at 06:30 against the
+27,723 chunks the sparse `patch-S` Kalimdor run carried.
+
 ## Files
 
 | File | What it is |

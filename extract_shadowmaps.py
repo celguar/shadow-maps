@@ -33,26 +33,37 @@ Usage
     --set HH:MM         The clock this bake was made at, one --set per archive in
                         the same order: 06:30 says these shadows were baked with
                         the sun where it is at 06:30. Repeat the flag with several
-                        archives to put several shadow SETS of a map into the one
-                        .dat, which is what the client's own day clock then picks
+                        archives to put several shadow SETS into the one .dat,
+                        which is what the client's own day clock then picks
                         between -- a baked set does not rotate, so a sun that walks
-                        an arc only matches the ground at its own clock. Without
-                        --set the file stays version 1, the byte-identical one
-                        today's archives produce.
-    --open HH:MM        Where in the day a set's window starts, one per --set in
-                        the same order. Default: the midpoint of a set's bake stamp
-                        and the one before it -- except the earliest set, whose
-                        window opens at the arc's sunrise crossing (05:50), and a
-                        set stamped at the arc's sunset handover (21:30), whose
-                        window opens at its own stamp, so the stock set owns the
-                        night. The openings are what the loader's window search
-                        reads; the bake stamps are only what the sun was doing.
+                        an arc only matches the ground at its own clock. A stamp
+                        may be repeated: an Azeroth archive and a Kalimdor archive
+                        both stamped 06:30 are ONE 06:30 set of two maps, and they
+                        land in two rows of the table sharing that hour, which is
+                        how a two-continent bake is passed without merging the
+                        archives first. Without --set the file stays version 1,
+                        the byte-identical one today's archives produce.
+    --open HH:MM        Where in the day a set's window starts, ONE per DISTINCT
+                        --set, in the order the sets first appear -- so six sets of
+                        two maps take six --open, not twelve. Default: the midpoint
+                        of a set's bake stamp and the one before it -- except the
+                        earliest set, whose window opens at the arc's sunrise
+                        crossing (05:50), and a set stamped at the arc's sunset
+                        handover (21:30), whose window opens at its own stamp, so
+                        the stock set owns the night. The openings are what the
+                        loader's window search reads; the bake stamps are only what
+                        the sun was doing.
 
 Example
     python extract_shadowmaps.py "D:\games\wow-1.12.1\patch-S.mpq" ^
         --map Azeroth -o "D:\games\wow-1.12.1\shadows-Azeroth.dat"
     python extract_shadowmaps.py "D:\games\wow-1.12.1\shadows-Azeroth-morning.mpq" ^
         -o "D:\games\wow-1.12.1\shadows-Azeroth-morning.dat"
+    Two continents, two sets each, no merging of the archives first:
+    python extract_shadowmaps.py patch-Azeroth-0630.mpq patch-Kalimdor-0630.mpq ^
+        patch-Azeroth-0900.mpq patch-Kalimdor-0900.mpq ^
+        --set 06:30 --set 06:30 --set 09:00 --set 09:00 ^
+        --open 05:50 --open 07:45 -o "D:\games\wow-1.12.1\shadowmaps.dat"
 
 What it prints
     The one .dat written, and per map inside it: the map name, the tile bounds, how
@@ -546,12 +557,15 @@ def main(argv):
     ap.add_argument("--probe", metavar="NAME", default=None, help="print one file's ADT walk and stop")
     ap.add_argument("--set", dest="sets", action="append", default=None, metavar="HH:MM",
                     help="the clock these shadows were baked at, one --set per archive "
-                         "in the same order; several of them put several shadow sets "
-                         "of a map in the one .dat (version 2)")
+                         "in the same order; several of them put several shadow sets in "
+                         "the one .dat (version 2). A stamp may repeat: two archives "
+                         "stamped the same hour are one set of two maps, so an Azeroth "
+                         "and a Kalimdor bake need no merging")
     ap.add_argument("--open", dest="opens", action="append", default=None, metavar="HH:MM",
-                    help="where a set's window starts in the day, one per --set in the "
-                         "same order (default: the midpoint of the neighbouring bake "
-                         "stamps, with the dawn and dusk crossings at the ends)")
+                    help="where a set's window starts in the day, one per DISTINCT set "
+                         "in the order the sets first appear (default: the midpoint of "
+                         "the neighbouring bake stamps, with the dawn and dusk crossings "
+                         "at the ends)")
     args = ap.parse_args(argv)
 
     paths = []
@@ -592,15 +606,24 @@ def main(argv):
     if args.opens:
         if not args.sets:
             raise SystemExit("--open without --set: a version-1 .dat has no window word to write")
-        if len(args.opens) != len(args.sets):
-            raise SystemExit("--open given %d time(s) against %d --set(s): one opening per set, "
-                             "in the same order" % (len(args.opens), len(args.sets)))
-        uniq = list(dict.fromkeys(args.sets))
-        if len(uniq) != len(args.sets) and len(args.sets) != 1:
-            raise SystemExit("--set repeats %s: name the set once, its archives merge into one"
-                             % " ".join(args.sets))
-        opens_by_stamp = {parse_clock(s, "--set #%d" % (i + 1)): parse_clock(o, "--open #%d" % (i + 1))
-                          for i, (s, o) in enumerate(zip(args.sets, args.opens))}
+        # --open is one per DISTINCT set, not one per --set. A stamp repeated across
+        # two archives is ONE set of two maps -- an Azeroth archive and a Kalimdor
+        # archive both baked at 06:30 -- so six sets of two continents are twelve
+        # --set and six --open. Counting the repeats instead demanded twelve openings
+        # and refused the shape a two-continent bake has, which is the only reason an
+        # archive ever had to be merged first; merging two continents into one MPQ is
+        # what the format refuses anyway (a v1 archive's size is a 32-bit dword, and
+        # an MPQ editor runs out of room long before 4 GiB). The dedupe is on the
+        # PARSED stamp, so "6:30" and "06:30" are the one set they spell as.
+        uniq = list(dict.fromkeys(parse_clock(s, "--set") for s in args.sets))
+        if len(args.opens) != len(uniq):
+            raise SystemExit(
+                "--open given %d time(s) against %d set(s): one opening per set, in the "
+                "order the sets first appear, so they cannot be matched to the sets %s"
+                % (len(args.opens), len(uniq), " ".join(fmt_clock(s) for s in uniq))
+            )
+        opens_by_stamp = {s: parse_clock(o, "--open #%d" % (i + 1))
+                          for i, (s, o) in enumerate(zip(uniq, args.opens))}
 
     if args.probe:
         arc = Mpq(paths[0])
