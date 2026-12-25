@@ -455,7 +455,7 @@ once, because it is the whole point of the format change:
   `.dat`'s map table grows a clock word instead of the DLL growing a second
   mechanism.
 
-Six presets is what the user bakes: `06:30`, `09:00`, `11:30`, `15:30`, `19:30`
+Six presets is what the user bakes: `06:30`, `09:00`, `11:30`, `15:30`, `18:30`
 and the stock one stamped `21:30`. Six, not five, because the stock-hours set is
 baked for the whole continent rather than left to the client's own `MCSH`: the
 custom zones the user bakes are not in the client's `.adt`s, so stock hours need
@@ -501,13 +501,19 @@ Day tiling the six sets ship in, and the same set of numbers in both roles:
 | `09:00` | `07:45` | 930 |
 | `11:30` | `10:15` | 1230 |
 | `15:30` | `13:30` | 1620 |
-| `19:30` | `17:30` | 2100 |
+| `18:30` | `17:00` | 2040 |
 | `21:30` | `21:30` | 2580 |
 
 The first `h0` is the arc's dawn crossing and the last is the arc's sunset handover
 key, both from the shipped arc, not from the stamps; the four in between are midpoints
 of neighbouring stamps, which is a guess for the hours between two bakes, and `--open`
 is the flag that replaces a guess.
+
+The fifth row is `18:30`, confirmed against the archive rather than carried over from
+an earlier plan that said `19:30`. The files already in the game folder stamp that set
+`19:30` and so open it at `17:30` (2100); the file built from the confirmed bakes opens
+it at `17:00` (2040), the true midpoint of `15:30` and `18:30`. Same payloads either
+way — 109,542 chunks per continent — only the word that decides when it takes over.
 
 ### What was built, and what is guessed in it
 

@@ -164,7 +164,7 @@ version-2 record's `h0` word (see the table above).
 | 2 | `09:00` | `07:45` | mid-morning |
 | 3 | `11:30` | `10:15` | late morning |
 | 4 | `15:30` | `13:30` | early afternoon |
-| 5 | `19:30` | `17:30` | the last set before the arc hands over |
+| 5 | `18:30` | `17:00` | the last set before the arc hands over |
 | 6 | `21:30` | `21:30` | the arc's dusk crossing, so this set owns sunset, the whole night and the pre-dawn hours until the next `05:50` — the set that must read like stock |
 
 Set 6 opens at its own stamp rather than at a midpoint because that is where the
@@ -280,11 +280,11 @@ Two things this measurement settled that the earlier estimate had wrong:
   what `patch-S` has — so at night most of Kalimdor falls back to stock `MCSH`, which is
   the accepted behaviour: from `21:30` the arc stops moving the sun and stock shadows are
   the ones that match the ground.
-- **The fifth bake on disk is stamped `18:30`, not the `19:30` the plan's table says.**
-  The midpoint rule therefore opens its window at `17:00`, and it owns `17:00..21:30`.
-  If the bake was really made at `19:30` and the archive is named for something else,
-  re-run with `--set 19:30` for those two archives and `--open 17:30`; the file is
-  otherwise identical.
+- **The fifth set is the `18:30` bake, confirmed against the archive rather than assumed
+  from the plan.** Its window opens at `17:00`, the midpoint of `15:30` and `18:30`, and
+  it owns `17:00..21:30` — the whole late-afternoon-to-dusk stretch before the arc hands
+  over. The plan's table used to say `19:30`/`17:30` for that row, which matched no
+  archive on disk; the table now says what ships.
 
 ## Files
 

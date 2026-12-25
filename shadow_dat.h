@@ -83,7 +83,7 @@
  * stock set stamped 21:30, which is the one that also carries the custom areas.
  * The .dat carries them all in ONE file, as one record per set: six records named
  * Azeroth, whose h0 words are 780 (06:30), 1080 (09:00), 1380 (11:30), 1860 (15:30),
- * 2340 (19:30) and 2580 (21:30). Each record owns a run of entries like any other
+ * 2220 (18:30) and 2580 (21:30). Each record owns a run of entries like any other
  * map, so a set is a full map's worth of payloads and the pool pays for it: six
  * sets of a full continent is six times that continent's payloads, and dedupe only
  * helps where two sets' bytes are literally equal, which they are not once the
