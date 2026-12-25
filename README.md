@@ -182,12 +182,12 @@ lets stock hours carry custom-zone shadows too.
 Honest arena numbers for that file — measured, not extrapolated, from the stand-in
 six-set test `.dat` in the game folder (see the section below): 589,793 entries
 over 333,072 distinct payloads, so **162.6 MB of arena** plus 4.5 MB of key
-arrays, in a 177,610,696-byte file, all six sets of one Azeroth. A real six-set
-Azeroth plus a real six-set Kalimdor is the same order of magnitude — call it
-~400 MB, not the ~192 MB an earlier round of numbers implied, which was one
-continent's EK-side figure. The DLL logs the footprint before it asks for the
-arena and refuses over `0x30000000` (768 MiB) of payloads rather than half-fitting
-one.
+arrays, in a 177,610,696-byte file, all six sets of one Azeroth. The real two-continent
+file is now measured too, in the section below: 395,141,120 bytes and **359.6 MiB of
+payload arena, 47% of the cap** — the ~400 MB guessed here was close, and the ~192 MB an
+earlier round of numbers implied was one continent's EK-side figure. The DLL logs the
+footprint before it asks for the arena and refuses over `0x30000000` (768 MiB) of
+payloads rather than half-fitting one.
 
 That plan needs the sv17 refill to be visible at a first login, which is where
 the client has already built the chunks around the character while its clock
@@ -236,12 +236,55 @@ span per name, strictly ascending windows, counts adding up), and the entry tabl
 index following the grouping, keys strictly ascending inside a run, payload offsets
 aligned and inside the area).
 
-The same shape at six sets per continent is about 1.73M entries and, at the dedupe ratio
-these bakes show (0.49 of entries distinct here, 0.55 in the six-set Azeroth-only file
-already in the game folder), roughly 850k distinct payloads — call it 425 MiB of arena,
-inside the 768 MiB cap the loader refuses past. The whole-continent Kalimdor bakes are
-what make that estimate real rather than extrapolated: 723 tiles at 06:30 against the
-27,723 chunks the sparse `patch-S` Kalimdor run carried.
+### The real six-set file, measured
+
+The whole shape run over every bake in the game folder — ten continent archives plus
+`Data\patch-S.mpq` as the `21:30` set, no `--open` at all, so every window is the
+midpoint rule:
+
+```
+python extract_shadowmaps.py ^
+    patch-Azeroth-0630.mpq patch-Kalimdor-0630.mpq ^
+    patch-Azeroth-0900.mpq patch-Kalimdor-0900.mpq ^
+    patch-Azeroth-1130.mpq patch-Kalimdor-1130.mpq ^
+    patch-Azeroth-1530.mpq patch-Kalimdor-1530.mpq ^
+    patch-Azeroth-1830.mpq patch-Kalimdor-1830.mpq ^
+    Data\patch-S.mpq ^
+    --set 06:30 --set 06:30 --set 09:00 --set 09:00 --set 11:30 --set 11:30 ^
+    --set 15:30 --set 15:30 --set 18:30 --set 18:30 --set 21:30 ^
+    --variant six-set-2cont -o shadowmaps-2cont.dat
+```
+
+395,141,120 bytes, version 2, **1,505,467 entries over 736,474 distinct payloads**
+(a 0.49 dedupe ratio), 864 tiles, **22 records over 12 map names** — six sets each of
+Azeroth and Kalimdor, plus the ten smaller maps `patch-S` carries:
+
+| Map | Sets, by the window they open at |
+| --- | --- |
+| Kalimdor | `05:50` 176,388 · `07:45` 174,106 · `10:15` 173,513 · `13:30` 175,096 · `17:00` 175,349 · `21:30` 27,723 |
+| Azeroth | `05:50` 114,234 · `07:45` 110,857 · `10:15` 109,970 · `13:30` 109,865 · `17:00` 109,542 · `21:30` 38,257 |
+| ten small maps | one record each at `21:30`, 171..2,145 entries |
+
+The footprint is **359.6 MiB of payload arena — 47% of the 768 MiB the loader refuses
+past** — plus 11.5 MiB of key/offset arrays malloc'd beside it. The cap is on
+`payloadBytes` alone (`mod.c`'s `head.payloadBytes > 0x30000000u`), so the arrays are
+not what the refusal measures; they are reported here because they are real resident
+memory too. The file passes every gate the loader runs, as the four-archive file above
+does.
+
+Two things this measurement settled that the earlier estimate had wrong:
+
+- **Kalimdor's whole continent is in the file now.** The sparse `patch-S` Kalimdor run
+  carried 27,723 chunks; the fresh bakes carry 173,513..176,388 each, and the file holds
+  all six of them. The `21:30` Kalimdor record is still the sparse one, because that is
+  what `patch-S` has — so at night most of Kalimdor falls back to stock `MCSH`, which is
+  the accepted behaviour: from `21:30` the arc stops moving the sun and stock shadows are
+  the ones that match the ground.
+- **The fifth bake on disk is stamped `18:30`, not the `19:30` the plan's table says.**
+  The midpoint rule therefore opens its window at `17:00`, and it owns `17:00..21:30`.
+  If the bake was really made at `19:30` and the archive is named for something else,
+  re-run with `--set 19:30` for those two archives and `--open 17:30`; the file is
+  otherwise identical.
 
 ## Files
 
